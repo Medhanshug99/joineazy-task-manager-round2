@@ -106,7 +106,7 @@ export default function RegisterPage() {
               type="text"
               className={`field-input${nameError ? ' error' : ''}`}
               value={fields.name}
-              autoComplete="name"
+              autoComplete="off"
               onChange={e => set('name', e.target.value)}
               onBlur={() => touch('name')}
               aria-invalid={!!nameError}
@@ -123,7 +123,7 @@ export default function RegisterPage() {
               type="email"
               className={`field-input${emailError ? ' error' : ''}`}
               value={fields.email}
-              autoComplete="email"
+              autoComplete="off"
               onChange={e => set('email', e.target.value)}
               onBlur={() => touch('email')}
               aria-invalid={!!emailError}
@@ -140,7 +140,7 @@ export default function RegisterPage() {
               type="password"
               className={`field-input${passwordError ? ' error' : ''}`}
               value={fields.password}
-              autoComplete="new-password"
+              autoComplete="off"
               onChange={e => set('password', e.target.value)}
               onBlur={() => touch('password')}
               aria-invalid={!!passwordError}

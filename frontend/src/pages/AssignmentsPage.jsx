@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import ProgressBar from '../components/ProgressBar';
 import { useAuth } from '../context/AuthContext';
@@ -34,6 +34,7 @@ function Checkmark() {
 
 export default function StudentAssignmentsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const courseId = searchParams.get('course_id');
   const courseName = searchParams.get('course_name');
@@ -161,14 +162,18 @@ export default function StudentAssignmentsPage() {
     return myGroups;
   };
 
-  // Per-assignment memo: is current user the leader of the selected group?
+  // Per-assignment memo: is current user the leader of the group they're acting for?
+  // Falls back to "any of my groups" so the check works even before a row is expanded.
   const leaderFlags = useMemo(() => {
     const map = {};
     for (const a of assignments) {
       if (a.submission_type !== 'group') continue;
       const gid = selectedGroupId[a.id];
-      if (!gid) continue;
-      const g = myGroups.find(x => x.id === gid);
+      let g = gid ? myGroups.find(x => x.id === gid) : null;
+      if (!g) {
+        // No selection yet — use the relevant group
+        g = getRelevantGroup(a);
+      }
       map[a.id] = !!(g && g.is_leader);
     }
     return map;
@@ -369,22 +374,32 @@ export default function StudentAssignmentsPage() {
 
                           /* ───── GROUP: NO GROUP AVAILABLE ───── */
                           ) : availableGroups.length === 0 ? (
-                            <div className="status-tag status-pending" style={{ display: 'block' }}>
-                              [you are not in any group targeted by this assignment]
+                            <div>
+                              <div style={{ padding: '14px 16px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '2px' }}>
+                                <span className="status-tag status-pending" style={{ marginRight: '8px' }}>
+                                  [no group]
+                                </span>
+                                <span className="meta">
+                                  You are not in any group targeted by this assignment.
+                                  Ask your professor to add your group, or go to{' '}
+                                  <a href="/groups" onClick={(e) => { e.preventDefault(); navigate('/groups'); }}>Groups</a>{' '}
+                                  to create or join one.
+                                </span>
+                              </div>
                             </div>
 
                           /* ───── GROUP: NON-LEADER ───── */
                           ) : !isLeader ? (
                             <div>
                               <p className="meta" style={{ marginBottom: '12px' }}>
-                                Group submission for <strong style={{ color: 'var(--ink)' }}>{selectedGroup?.name}</strong>
+                                Group submission for <strong style={{ color: 'var(--ink)' }}>{selectedGroup?.name || 'your group'}</strong>
                               </p>
                               <div style={{ padding: '14px 16px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '2px' }}>
                                 <span className="status-tag status-pending" style={{ marginRight: '8px' }}>
                                   [waiting on leader]
                                 </span>
                                 <span className="meta">
-                                  Only the group leader can confirm this submission. You can view the status here.
+                                  Only the group leader can confirm this submission. Status will update once confirmed.
                                 </span>
                               </div>
                             </div>
@@ -401,7 +416,7 @@ export default function StudentAssignmentsPage() {
                                   disabled={availableGroups.length <= 1}
                                 >
                                   {availableGroups.map(g => (
-                                    <option key={g.id} value={g.id}>{g.name}</option>
+                                    <option key={g.id} value={g.id}>{g.name}{g.is_leader ? ' ★' : ''}</option>
                                   ))}
                                 </select>
                               </div>

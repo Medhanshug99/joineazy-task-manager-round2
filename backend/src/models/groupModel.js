@@ -1,27 +1,24 @@
 const db = require('../config/db');
 
 const createGroup = async (name, createdBy) => {
-  // Create the group
   const groupResult = await db.query(
     'INSERT INTO groups (name, created_by) VALUES ($1, $2) RETURNING id, name, created_by, created_at',
     [name, createdBy]
   );
   const group = groupResult.rows[0];
-
-  // Add the creator as the first member
+  // Mark creator as group leader
   await db.query(
-    'INSERT INTO group_members (group_id, student_id) VALUES ($1, $2)',
+    'INSERT INTO group_members (group_id, student_id, is_leader) VALUES ($1, $2, true)',
     [group.id, createdBy]
   );
-
   return group;
 };
 
 const getGroupMembers = async (groupId) => {
   const result = await db.query(
-    `SELECT u.id, u.name, u.email, gm.joined_at 
-     FROM group_members gm 
-     JOIN users u ON gm.student_id = u.id 
+    `SELECT u.id, u.name, u.email, gm.joined_at, gm.is_leader
+     FROM group_members gm
+     JOIN users u ON gm.student_id = u.id
      WHERE gm.group_id = $1`,
     [groupId]
   );
@@ -42,9 +39,9 @@ const addMemberToGroup = async (groupId, studentId) => {
 
 const getGroupsByStudentId = async (studentId) => {
   const result = await db.query(
-    `SELECT g.id, g.name, g.created_by, g.created_at, gm.joined_at 
-     FROM groups g 
-     JOIN group_members gm ON g.id = gm.group_id 
+    `SELECT g.id, g.name, g.created_by, g.created_at, gm.joined_at, gm.is_leader
+     FROM groups g
+     JOIN group_members gm ON g.id = gm.group_id
      WHERE gm.student_id = $1`,
     [studentId]
   );
@@ -53,10 +50,18 @@ const getGroupsByStudentId = async (studentId) => {
 
 const isMemberOfGroup = async (groupId, studentId) => {
   const result = await db.query(
-    'SELECT * FROM group_members WHERE group_id = $1 AND student_id = $2',
+    'SELECT id FROM group_members WHERE group_id = $1 AND student_id = $2',
     [groupId, studentId]
   );
   return result.rows.length > 0;
+};
+
+const isGroupLeader = async (groupId, studentId) => {
+  const result = await db.query(
+    'SELECT is_leader FROM group_members WHERE group_id = $1 AND student_id = $2',
+    [groupId, studentId]
+  );
+  return result.rows.length > 0 && result.rows[0].is_leader === true;
 };
 
 const getAllGroups = async () => {
@@ -78,5 +83,6 @@ module.exports = {
   addMemberToGroup,
   getGroupsByStudentId,
   isMemberOfGroup,
+  isGroupLeader,
   getAllGroups
 };

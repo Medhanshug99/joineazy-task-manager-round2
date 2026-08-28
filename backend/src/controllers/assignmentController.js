@@ -3,25 +3,32 @@ const groupModel = require('../models/groupModel');
 
 const createAssignment = async (req, res) => {
   try {
-    const { title, description, due_date, onedrive_link, target_type, group_ids } = req.body;
+    const { title, description, due_date, onedrive_link, target_type, group_ids, course_id, submission_type } = req.body;
 
-    if (!title || !target_type) {
-      return res.status(400).json({ message: 'Title and target_type are required' });
-    }
-    if (target_type !== 'all' && target_type !== 'specific') {
-      return res.status(400).json({ message: 'Invalid target_type. Must be "all" or "specific"' });
+    // For individual assignments, target_type and group logic are skipped
+    const isIndividual = submission_type === 'individual';
+
+    if (!title) {
+      return res.status(400).json({ message: 'Title is required' });
     }
 
-    if (target_type === 'specific') {
-      if (!Array.isArray(group_ids) || group_ids.length === 0) {
-        return res.status(400).json({ message: 'group_ids must be a non-empty array for specific targets' });
+    // group-type assignments still require target_type
+    if (!isIndividual) {
+      if (!target_type) {
+        return res.status(400).json({ message: 'target_type is required for group assignments' });
       }
-      
-      // Validate all groups exist
-      for (const groupId of group_ids) {
-        const group = await groupModel.getGroupById(groupId);
-        if (!group) {
-          return res.status(400).json({ message: `Group with ID ${groupId} does not exist` });
+      if (target_type !== 'all' && target_type !== 'specific') {
+        return res.status(400).json({ message: 'Invalid target_type. Must be "all" or "specific"' });
+      }
+      if (target_type === 'specific') {
+        if (!Array.isArray(group_ids) || group_ids.length === 0) {
+          return res.status(400).json({ message: 'group_ids must be a non-empty array for specific targets' });
+        }
+        for (const groupId of group_ids) {
+          const group = await groupModel.getGroupById(groupId);
+          if (!group) {
+            return res.status(400).json({ message: `Group with ID ${groupId} does not exist` });
+          }
         }
       }
     }
@@ -31,11 +38,17 @@ const createAssignment = async (req, res) => {
       description: description || null,
       due_date: due_date || null,
       onedrive_link: onedrive_link || null,
-      target_type,
-      created_by: req.user.id
+      // Individual assignments have no group target_type
+      target_type: isIndividual ? null : target_type,
+      created_by: req.user.id,
+      course_id: course_id || null,
+      submission_type: isIndividual ? 'individual' : 'group'
     };
 
-    const result = await assignmentModel.createAssignmentWithTargets(assignmentData, target_type === 'specific' ? group_ids : []);
+    const result = await assignmentModel.createAssignmentWithTargets(
+      assignmentData,
+      !isIndividual && target_type === 'specific' ? group_ids : []
+    );
     res.status(201).json(result);
   } catch (error) {
     console.error('Error in createAssignment:', error);
@@ -77,12 +90,14 @@ const updateAssignment = async (req, res) => {
 
 const getAssignments = async (req, res) => {
   try {
+    // Optional course_id filter for course-scoped assignment pages
+    const courseId = req.query.course_id || null;
+
     if (req.user.role === 'admin') {
-      const assignments = await assignmentModel.getAssignmentsByAdmin(req.user.id);
+      const assignments = await assignmentModel.getAssignmentsByAdmin(req.user.id, courseId);
       res.status(200).json({ assignments });
     } else {
-      // student
-      const assignments = await assignmentModel.getAssignmentsForStudent(req.user.id);
+      const assignments = await assignmentModel.getAssignmentsForStudent(req.user.id, courseId);
       res.status(200).json({ assignments });
     }
   } catch (error) {

@@ -11,6 +11,8 @@ import DashboardPage from './pages/DashboardPage';
 import GroupsPage from './pages/GroupsPage';
 import AssignmentsPage from './pages/AssignmentsPage';
 import AdminAssignmentsPage from './pages/AdminAssignmentsPage';
+import CourseDashboard from './pages/CourseDashboard';
+import ProfessorCourseDashboard from './pages/ProfessorCourseDashboard';
 import './index.css';
 
 /**
@@ -22,17 +24,25 @@ function AssignmentsRouter() {
 }
 
 /**
+ * CoursesRouter dispatches based on role
+ */
+function CoursesRouter() {
+  const { user } = useAuth();
+  return user?.role === 'admin' ? <ProfessorCourseDashboard /> : <CourseDashboard />;
+}
+
+/**
  * PublicRoute redirects logged-in users away from auth pages
  */
 function PublicRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
-  
+
   if (loading) return null;
-  
+
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
   }
-  
+
   return children;
 }
 
@@ -71,7 +81,13 @@ export default function App() {
                   <AssignmentsRouter />
                 </ProtectedRoute>
               } />
-              
+
+              <Route path="/courses" element={
+                <ProtectedRoute allowedRoles={['student', 'admin']}>
+                  <CoursesRouter />
+                </ProtectedRoute>
+              } />
+
               {/* Catch-all redirect */}
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

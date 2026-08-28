@@ -413,4 +413,183 @@
   .theme-transition {
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     COURSE CARD GRID  (the one place cards are appropriate per design brief)
+     ───────────────────────────────────────────────────────────────────────── */
+
+  .course-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .course-card {
+    background: var(--surface);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-height: 200px;
+    transition: background-color 0.1s ease;
+    position: relative;
+  }
+
+  .course-card:hover {
+    background: var(--surface-hover);
+  }
+
+  /* Enrolled state: left accent bar */
+  .course-card--enrolled {
+    border-left: 3px solid var(--accent-confirmed);
+    padding-left: 17px;
+  }
+
+  /* Admin-owned course: left accent bar in admin color */
+  .course-card--admin {
+    border-left: 3px solid var(--accent-admin);
+    padding-left: 17px;
+  }
+
+  /* Clickable cursor for enrolled cards */
+  .course-card--clickable {
+    cursor: pointer;
+  }
+
+  .course-card--clickable:focus {
+    outline: 2px solid var(--accent-admin);
+    outline-offset: -2px;
+  }
+
+  .course-card__header {
+    margin-bottom: 0;
+  }
+
+  .course-card__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .course-card__title {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    margin: 0;
+  }
+
+  .course-card__desc {
+    font-size: 0.875rem;
+    color: var(--ink-muted);
+    line-height: 1.5;
+    flex: 1;
+  }
+
+  .course-card__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 14px;
+    padding-top: 0;
+  }
+
+  /* Skeleton loader cards */
+  .course-card--skeleton {
+    pointer-events: none;
+  }
+
+  .skeleton-line {
+    height: 12px;
+    background: linear-gradient(90deg, var(--border) 25%, var(--surface-hover) 50%, var(--border) 75%);
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.4s infinite;
+    border-radius: 1px;
+    margin-bottom: 10px;
+    width: 100%;
+  }
+
+  .skeleton-line--short { width: 40%; }
+  .skeleton-line--long  { width: 80%; }
+
+  @keyframes skeleton-shimmer {
+    0%   { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     DASHBOARD QUICK ACTION TILES
+     ───────────────────────────────────────────────────────────────────────── */
+
+  .dashboard-quick-action {
+    background: var(--surface);
+    padding: 20px 24px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+    border: none;
+    width: 100%;
+    display: block;
+  }
+
+  .dashboard-quick-action:hover {
+    background: var(--surface-hover);
+  }
+
+  .dashboard-quick-action:focus {
+    outline: 2px solid var(--accent-admin);
+    outline-offset: -2px;
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     PROGRESS BAR
+     ───────────────────────────────────────────────────────────────────────── */
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    background: var(--border);
+    border-radius: 0;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent-confirmed);
+    border-radius: 0;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .progress-fill.is-zero {
+    background: var(--ink-muted);
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     CONFIRMATION ANIMATIONS
+     ───────────────────────────────────────────────────────────────────────── */
+  @keyframes confirmPop {
+    0%   { transform: scale(0.85); opacity: 0; }
+    60%  { transform: scale(1.12); }
+    100% { transform: scale(1);    opacity: 1; }
+  }
+
+  .confirm-enter {
+    animation: confirmPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  /* Staggered table row reveal on load */
+  @keyframes rowReveal {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .ledger-table tbody tr {
+    animation: rowReveal 0.2s ease-out both;
+  }
+  .ledger-table tbody tr:nth-child(1)  { animation-delay: 0.00s; }
+  .ledger-table tbody tr:nth-child(2)  { animation-delay: 0.04s; }
+  .ledger-table tbody tr:nth-child(3)  { animation-delay: 0.08s; }
+  .ledger-table tbody tr:nth-child(4)  { animation-delay: 0.12s; }
+  .ledger-table tbody tr:nth-child(5)  { animation-delay: 0.16s; }
+  .ledger-table tbody tr:nth-child(n+6){ animation-delay: 0.20s; }
+
 }

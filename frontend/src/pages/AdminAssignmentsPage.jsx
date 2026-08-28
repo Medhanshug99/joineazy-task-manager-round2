@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
+import ProgressBar from '../components/ProgressBar';
 
 /* ─── helpers ─── */
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : '—');
@@ -10,59 +11,112 @@ const toInputDate = (iso) => (iso ? iso.slice(0, 10) : '');
 function ProgressPanel({ assignmentId }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('all'); // all | pending | confirmed
 
   useEffect(() => {
-    api.get(`/submissions/assignment/${assignmentId}`)
+    setLoading(true);
+    const qs = statusFilter === 'all' ? '' : `?status=${statusFilter}`;
+    api.get(`/submissions/assignment/${assignmentId}${qs}`)
       .then(res => setData(res.data))
       .catch(err => console.error('progress fetch error', err))
       .finally(() => setLoading(false));
-  }, [assignmentId]);
+  }, [assignmentId, statusFilter]);
 
   if (loading) return <div className="meta" style={{ padding: '20px 24px' }}>Loading progress...</div>;
   if (!data) return <div className="meta text-pending" style={{ padding: '20px 24px' }}>[failed to load progress]</div>;
 
-  const { summary, groups } = data;
+  const { summary, rows } = data;
+  const total = summary.confirmed_count + summary.pending_count;
 
   return (
     <div style={{ padding: '20px 24px 28px' }}>
-      {/* Summary line */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '16px', marginBottom: '16px' }}>
-        <span className="field-label" style={{ color: 'var(--ink)' }}>Submission Progress</span>
-        <span className="meta">
-          {summary.confirmed_count} of {summary.total_groups} groups confirmed
-          {summary.pending_count > 0 && ` · ${summary.pending_count} pending`}
-        </span>
+      {/* Summary line + filter */}
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '16px', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: '16px' }}>
+          <span className="field-label" style={{ color: 'var(--ink)' }}>Submission Progress</span>
+          <span className="meta">
+            {summary.confirmed_count} of {total} confirmed
+            {summary.pending_count > 0 && ` · ${summary.pending_count} pending`}
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: '2px', borderBottom: '1px solid var(--border)' }}>
+          {[
+            { key: 'all', label: 'All' },
+            { key: 'pending', label: 'Pending' },
+            { key: 'confirmed', label: 'Confirmed' },
+          ].map(({ key, label }) => (
+            <button
+              key={key}
+              onClick={() => setStatusFilter(key)}
+              className="meta"
+              style={{
+                fontFamily: "'IBM Plex Mono', monospace",
+                fontSize: '0.6875rem',
+                letterSpacing: '0.04em',
+                padding: '6px 12px',
+                borderBottom: statusFilter === key ? '2px solid var(--ink)' : '2px solid transparent',
+                color: statusFilter === key ? 'var(--ink)' : 'var(--ink-muted)',
+                background: 'none',
+                cursor: 'pointer',
+                marginBottom: '-1px',
+                textTransform: 'lowercase',
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {groups.length === 0 ? (
+      {/* Progress bar */}
+      <div style={{ marginBottom: '16px' }}>
+        <ProgressBar
+          confirmed={summary.confirmed_count}
+          total={total}
+          showLabels={false}
+          height={6}
+        />
+      </div>
+
+      {(!rows || rows.length === 0) ? (
         <div className="empty-state" style={{ padding: '24px 0', textAlign: 'left', alignItems: 'flex-start' }}>
-          No groups targeted.
+          No submissions match this filter.
         </div>
       ) : (
         <table className="ledger-table" style={{ backgroundColor: 'var(--surface)' }}>
           <thead>
             <tr>
-              <th>Group</th>
+              <th>Target</th>
+              <th>Type</th>
               <th>Status</th>
               <th>Confirmed By</th>
               <th className="col-date">Confirmed At</th>
             </tr>
           </thead>
           <tbody>
-            {groups.map(g => (
-              <tr key={g.group_id}>
-                <td>{g.group_name}</td>
-                <td>
-                  {g.status === 'confirmed'
-                    ? <span className="status-tag status-confirmed">[confirmed]</span>
-                    : <span className="status-tag status-pending">[pending]</span>}
-                </td>
-                <td style={{ color: g.confirmed_by_name ? 'var(--ink)' : 'var(--ink-muted)' }}>
-                  {g.confirmed_by_name || '—'}
-                </td>
-                <td className="col-date">{fmtTime(g.confirmed_at)}</td>
-              </tr>
-            ))}
+            {rows.map(r => {
+              const isIndividual = r.student_id !== null;
+              const isConfirmed = r.status === 'confirmed';
+              return (
+                <tr key={(r.group_id ?? r.student_id) + (isIndividual ? 's' : 'g')}>
+                  <td>{isIndividual ? r.student_name : r.group_name}</td>
+                  <td>
+                    <span className="status-tag status-muted">
+                      [{isIndividual ? 'individual' : 'group'}]
+                    </span>
+                  </td>
+                  <td>
+                    {isConfirmed
+                      ? <span className="status-tag status-confirmed">[confirmed]</span>
+                      : <span className="status-tag status-pending">[pending]</span>}
+                  </td>
+                  <td style={{ color: r.confirmed_by_name ? 'var(--ink)' : 'var(--ink-muted)' }}>
+                    {r.confirmed_by_name || '—'}
+                  </td>
+                  <td className="col-date">{fmtTime(r.confirmed_at)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -71,7 +125,7 @@ function ProgressPanel({ assignmentId }) {
 }
 
 /* ─── sub-component: create/edit modal ─── */
-function AssignmentModal({ mode, initial, allGroups, onClose, onSaved }) {
+function AssignmentModal({ mode, initial, allGroups, allCourses, onClose, onSaved }) {
   const isEdit = mode === 'edit';
   const [form, setForm] = useState({
     title: initial?.title || '',
@@ -80,6 +134,8 @@ function AssignmentModal({ mode, initial, allGroups, onClose, onSaved }) {
     onedrive_link: initial?.onedrive_link || '',
     target_type: initial?.target_type || 'all',
     group_ids: [],
+    course_id: initial?.course_id || '',
+    submission_type: initial?.submission_type || 'group',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -99,7 +155,7 @@ function AssignmentModal({ mode, initial, allGroups, onClose, onSaved }) {
     e.preventDefault();
     setError('');
     if (!form.title.trim()) { setError('Title is required.'); return; }
-    if (!isEdit && form.target_type === 'specific' && form.group_ids.length === 0) {
+    if (!isEdit && form.submission_type === 'group' && form.target_type === 'specific' && form.group_ids.length === 0) {
       setError('Select at least one group for a specific assignment.');
       return;
     }
@@ -121,8 +177,11 @@ function AssignmentModal({ mode, initial, allGroups, onClose, onSaved }) {
           description: form.description || null,
           due_date: form.due_date || null,
           onedrive_link: form.onedrive_link || null,
-          target_type: form.target_type,
-          group_ids: form.target_type === 'specific' ? form.group_ids : [],
+          course_id: form.course_id || null,
+          submission_type: form.submission_type,
+          // Individual assignments don't need group targeting at all
+          target_type: form.submission_type === 'individual' ? 'all' : form.target_type,
+          group_ids: form.submission_type === 'group' && form.target_type === 'specific' ? form.group_ids : [],
         };
         const res = await api.post('/assignments', payload);
         onSaved(res.data.assignment);
@@ -209,8 +268,50 @@ function AssignmentModal({ mode, initial, allGroups, onClose, onSaved }) {
             </div>
           </div>
 
-          {/* Target type — only shown for create */}
+          {/* Course selector — only shown for create */}
           {!isEdit && (
+            <div className="field">
+              <label className="field-label" htmlFor="modal-course">Course</label>
+              <select
+                id="modal-course"
+                className="field-input"
+                value={form.course_id}
+                onChange={e => set('course_id', e.target.value)}
+              >
+                <option value="">— No course —</option>
+                {allCourses.map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Submission type — only shown for create */}
+          {!isEdit && (
+            <div className="field">
+              <span className="field-label">Submission Type</span>
+              <div style={{ display: 'flex', gap: '20px', marginTop: '6px' }}>
+                {['individual', 'group'].map(opt => (
+                  <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                    <input
+                      type="radio"
+                      name="submission_type"
+                      value={opt}
+                      checked={form.submission_type === opt}
+                      onChange={() => set('submission_type', opt)}
+                      style={{ accentColor: 'var(--accent-admin)', width: 'auto' }}
+                    />
+                    <span style={{ fontSize: '0.9rem' }}>
+                      {opt === 'individual' ? 'Individual' : 'Group'}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Target type — only shown for create, and only for GROUP submissions */}
+          {!isEdit && form.submission_type === 'group' && (
             <div className="field">
               <span className="field-label">Target</span>
               <div style={{ display: 'flex', gap: '20px', marginTop: '6px' }}>
@@ -233,8 +334,8 @@ function AssignmentModal({ mode, initial, allGroups, onClose, onSaved }) {
             </div>
           )}
 
-          {/* Group multi-select — only for specific, create mode */}
-          {!isEdit && form.target_type === 'specific' && (
+          {/* Group multi-select — only for group + specific, create mode */}
+          {!isEdit && form.submission_type === 'group' && form.target_type === 'specific' && (
             <div className="field">
               <span className="field-label">Select Groups</span>
               <div
@@ -300,6 +401,7 @@ function AssignmentModal({ mode, initial, allGroups, onClose, onSaved }) {
 export default function AdminAssignmentsPage() {
   const [assignments, setAssignments] = useState([]);
   const [allGroups, setAllGroups] = useState([]);
+  const [allCourses, setAllCourses] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [expandedId, setExpandedId] = useState(null);
@@ -308,12 +410,14 @@ export default function AdminAssignmentsPage() {
 
   const fetchAll = useCallback(async () => {
     try {
-      const [aRes, gRes] = await Promise.all([
+      const [aRes, gRes, cRes] = await Promise.all([
         api.get('/assignments'),
         api.get('/groups/all'),
+        api.get('/courses/my-courses'),
       ]);
       setAssignments(aRes.data.assignments || []);
       setAllGroups(gRes.data.groups || []);
+      setAllCourses(cRes.data.courses || []);
     } catch (err) {
       console.error('AdminAssignmentsPage fetch error:', err);
     } finally {
@@ -353,6 +457,7 @@ export default function AdminAssignmentsPage() {
           mode={modalMode}
           initial={editTarget}
           allGroups={allGroups}
+          allCourses={allCourses}
           onClose={closeModal}
           onSaved={handleSaved}
         />
@@ -386,6 +491,7 @@ export default function AdminAssignmentsPage() {
             <thead>
               <tr>
                 <th>Title</th>
+                <th>Type</th>
                 <th>Target</th>
                 <th className="col-date">Due Date</th>
                 <th>Actions</th>
@@ -405,6 +511,11 @@ export default function AdminAssignmentsPage() {
                     >
                       <td style={{ fontWeight: 500 }}>{a.title}</td>
                       <td>
+                        {a.submission_type === 'individual'
+                          ? <span className="status-tag status-muted">[individual]</span>
+                          : <span className="status-tag status-neutral">[group]</span>}
+                      </td>
+                      <td>
                         {a.target_type === 'all'
                           ? <span className="status-tag status-neutral">[all students]</span>
                           : <span className="status-tag status-muted">[specific groups]</span>}
@@ -423,7 +534,7 @@ export default function AdminAssignmentsPage() {
 
                     {isExpanded && (
                       <tr style={{ backgroundColor: 'var(--surface-hover)' }}>
-                        <td colSpan={4} style={{ padding: 0 }}>
+                        <td colSpan={5} style={{ padding: 0 }}>
                           <ProgressPanel assignmentId={a.id} />
                         </td>
                       </tr>

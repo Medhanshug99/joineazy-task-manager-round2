@@ -14,6 +14,7 @@ The system enforces two roles with distinct permissions:
 ## Demo
 
 **Live app:** https://joineazy-task-manager-round2.vercel.app/
+
 **Video walkthrough:** https://drive.google.com/file/d/1lay2f7SshM7AaPxEaWT6xsjn5MRHilp9/view?usp=sharing
 
 Note: the backend runs on Render's free tier and may take 30–60 seconds to respond on the first request after a period of inactivity.

@@ -149,9 +149,74 @@ users ──< submissions (confirmed_by)
 
 **`ON CONFLICT` for submission confirmation.** Two group members could attempt to confirm a submission at nearly the same time. Rather than checking for an existing row and then inserting (which is vulnerable to a race condition), the confirm endpoint uses a single atomic upsert, letting Postgres resolve the conflict at the database level.
 
-**Two-step submission confirmation on the frontend.** Matching the brief's requirement, clicking "Yes, I have submitted" does not call the API. It only reveals a second confirmation step; the network request fires solely on the explicit "Confirm" click, reducing accidental submissions.
-
 **Ledger-inspired design system.** The interface is styled around the idea of a professor's record book rather than a generic dashboard template — hairline rules, monospace status tags in brackets (e.g. `[confirmed]`, `[pending]`), and a serif/sans/mono type pairing. Both light and dark themes are implemented as CSS variables toggled through a single `data-theme` attribute, with the choice persisted in local storage.
+
+## UI/UX Design Rationale
+
+### Visual Identity
+The design is built around the metaphor of a **professor's physical ledger** — a ruled record book where submission status is noted in precise, standardized entries.
+
+- **Typography pairing:** Source Serif 4 (headings) / IBM Plex Sans (body) / IBM Plex Mono (data, tags, labels). The serif gives editorial authority; the mono gives data precision.
+- **Color palette:** Warm paper tones (#F7F5F0 light, #1A1D19 dark) as the background. Ink (#1F2420 / #EDEAE1) for text. Bracketed status tags use semantic green (`[confirmed]`) and amber (`[pending]`) — borrowed from the color-coding of a physical grade book.
+- **No drop shadows, no rounded corners** — hairline rules and near-zero border-radius convey precision and institutional seriousness.
+- **Dark mode** — fully implemented via CSS variables on `[data-theme]`, toggled with a single attribute change.
+
+### Interaction Design
+- **Two-step submission confirmation** — clicking "Yes, I have submitted" reveals a second confirmation step. The actual API call only fires on explicit "Confirm" click. This reduces accidental submissions.
+- **Group leader gating** — only the group leader can confirm a group submission; other members see `[waiting on leader]`.
+- **Inline field validation** — errors appear on blur with a fade-in animation, not on submit.
+- **Staggered table row reveals** — rows animate in with a cascading delay (40ms per row) to communicate loading without spinners.
+- **Skeleton loaders** — course cards show shimmer skeletons while fetching.
+- **Entrance animations** — dashboard header and content blocks animate in with staggered `translateY` reveals.
+
+### Component Architecture
+- **`AppShell`** — persistent nav + content wrapper. Nav stays sticky on scroll.
+- **`CourseCard` / `AdminCourseCard`** — course grid cards with enrollment state, stats, and progress bars.
+- **`ProgressBar`** — reusable bar with animated fill, percentage label, zero-state handling.
+- **`ledger-table`** — shared table primitive with uppercase mono column headers, hover rows, and expand/collapse rows for detail views.
+- **`ledger-card`** — surface container with hairline border, consistent with the ledger metaphor.
+
+## Screenshots
+
+> Add screenshots here for each major flow:
+
+**Login page** — branded header with ledger wordmark, email/password fields with show/hide toggle, inline validation feedback.
+
+**Student dashboard** — greeting with time-of-day awareness, quick-action grid (Courses / Assignments / Groups), group progress widget.
+
+**Course enrollment** — course grid with enrolled/available filter tabs, skeleton loading, enrollment toast notification.
+
+**Assignment list** — ledger table with expandable rows, two-step confirmation flow, group leader gating, `[confirmed]` / `[pending]` status tags.
+
+**Professor course dashboard** — course cards with enrolled student count, assignment count, and submission progress bar.
+
+**Admin assignment management** — assignment list with create/edit modal, per-assignment progress panel with pending/confirmed filter tabs.
+
+**Admin group management** — group list with rename, delete, add/remove members, and set-leader controls.
+
+## Deployment
+
+### Frontend (Vercel — recommended)
+1. Push to GitHub.
+2. Connect repo at [vercel.com](https://vercel.com).
+3. Set build command: `npm run build`, output directory: `dist`.
+4. Add environment variable: `VITE_API_URL=https://your-backend-url.onrender.com/api`
+5. Deploy.
+
+### Backend (Render — recommended)
+1. Create a Render account and connect your GitHub repo.
+2. Create a **Web Service** pointing to the `backend` folder.
+3. Set start command: `node src/server.js`.
+4. Add environment variables: `DATABASE_URL`, `JWT_SECRET`.
+5. Use Render's managed PostgreSQL or connect an external Postgres instance.
+6. Set the `VITE_API_URL` in Vercel to your Render service URL.
+
+### Docker (local development)
+```bash
+cp backend/.env.example backend/.env   # Edit values as needed
+docker-compose up --build
+```
+Services: frontend (:5173), backend (:5000), postgres (:5432).
 
 ## Known Limitations
 

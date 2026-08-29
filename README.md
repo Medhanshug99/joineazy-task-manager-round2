@@ -11,6 +11,13 @@ The system enforces two roles with distinct permissions:
 - **Student** — creates/joins groups, views assignments, confirms submissions via a two-step verification flow, tracks group progress.
 - **Admin (Professor)** — creates and edits assignments, targets specific groups or all students, monitors submission status and completion analytics.
 
+## Demo
+
+**Live app:** https://joineazy-task-manager-round2.vercel.app/
+**Video walkthrough:** https://drive.google.com/file/d/1lay2f7SshM7AaPxEaWT6xsjn5MRHilp9/view?usp=sharing
+
+Note: the backend runs on Render's free tier and may take 30–60 seconds to respond on the first request after a period of inactivity.
+
 ## Tech Stack
 
 - **Frontend:** React (Vite), Tailwind CSS, React Router
@@ -141,40 +148,42 @@ users ──< submissions (confirmed_by)
 
 ## Key Design Decisions
 
-**JWT over sessions.** The frontend and backend are fully decoupled, and JWTs avoid the need for a shared session store, which keeps the backend stateless and simpler to run in a container.
+**JWT over sessions.** The frontend and backend are fully decoupled. JWTs avoid the need for a shared session store, which keeps the backend stateless and simpler to run in a container.
 
 **bcrypt for password hashing.** Salted, computationally expensive hashing resists brute-force and rainbow-table attacks in a way plain hashing does not.
 
-**Database transactions for multi-step writes.** Creating an assignment along with its target groups is wrapped in a single transaction, so a failure partway through rolls back cleanly instead of leaving an assignment with no targets.
+**Transactions for multi-step writes.** Creating an assignment with its target groups is wrapped in a single transaction, so a failure partway through rolls back instead of leaving an assignment with no targets.
 
-**`ON CONFLICT` for submission confirmation.** Two group members could attempt to confirm a submission at nearly the same time. Rather than checking for an existing row and then inserting (which is vulnerable to a race condition), the confirm endpoint uses a single atomic upsert, letting Postgres resolve the conflict at the database level.
+**`ON CONFLICT` for submission confirmation.** Two group members could attempt to confirm a submission at nearly the same time. Rather than checking for an existing row and then inserting (which is vulnerable to a race condition), the confirm endpoint uses a single atomic upsert and lets Postgres resolve the conflict.
 
-**Ledger-inspired design system.** The interface is styled around the idea of a professor's record book rather than a generic dashboard template — hairline rules, monospace status tags in brackets (e.g. `[confirmed]`, `[pending]`), and a serif/sans/mono type pairing. Both light and dark themes are implemented as CSS variables toggled through a single `data-theme` attribute, with the choice persisted in local storage.
+**Two-step submission confirmation on the frontend.** Clicking "Yes, I have submitted" only reveals a second confirmation step; the network request fires solely on the explicit "Confirm" click, reducing accidental submissions.
+
+**Ledger-inspired design system.** The interface is styled around the idea of a professor's record book rather than a generic dashboard — hairline rules, monospace status tags in brackets (`[confirmed]`, `[pending]`), and a serif/sans/mono type pairing. Both light and dark themes are implemented as CSS variables toggled through a single `data-theme` attribute, with the choice persisted in local storage.
 
 ## UI/UX Design Rationale
 
 ### Visual Identity
 The design is built around the metaphor of a **professor's physical ledger** — a ruled record book where submission status is noted in precise, standardized entries.
 
-- **Typography pairing:** Source Serif 4 (headings) / IBM Plex Sans (body) / IBM Plex Mono (data, tags, labels). The serif gives editorial authority; the mono gives data precision.
-- **Color palette:** Warm paper tones (#F7F5F0 light, #1A1D19 dark) as the background. Ink (#1F2420 / #EDEAE1) for text. Bracketed status tags use semantic green (`[confirmed]`) and amber (`[pending]`) — borrowed from the color-coding of a physical grade book.
-- **No drop shadows, no rounded corners** — hairline rules and near-zero border-radius convey precision and institutional seriousness.
-- **Dark mode** — fully implemented via CSS variables on `[data-theme]`, toggled with a single attribute change.
+- **Typography pairing:** Source Serif 4 (headings) / IBM Plex Sans (body) / IBM Plex Mono (data, tags, labels).
+- **Color palette:** Warm paper tones (#F7F5F0 light, #1A1D19 dark) as the background. Ink (#1F2420 / #EDEAE1) for text. Status tags use green (`[confirmed]`) and amber (`[pending]`) borrowed from a physical grade book's color-coding.
+- **No drop shadows, no rounded corners** — hairline rules and near-zero border-radius are a deliberate aesthetic choice, not a technical constraint.
+- **Dark mode** — implemented via CSS variables on `[data-theme]`, toggled by setting a single attribute on `<html>`.
 
 ### Interaction Design
-- **Two-step submission confirmation** — clicking "Yes, I have submitted" reveals a second confirmation step. The actual API call only fires on explicit "Confirm" click. This reduces accidental submissions.
+- **Two-step submission confirmation** — clicking "Yes, I have submitted" only reveals a second confirmation step. The network request fires on the explicit "Confirm" click, reducing accidental submissions.
 - **Group leader gating** — only the group leader can confirm a group submission; other members see `[waiting on leader]`.
 - **Inline field validation** — errors appear on blur with a fade-in animation, not on submit.
-- **Staggered table row reveals** — rows animate in with a cascading delay (40ms per row) to communicate loading without spinners.
-- **Skeleton loaders** — course cards show shimmer skeletons while fetching.
+- **Staggered table row reveals** — rows animate in with a cascading delay (40ms per row) on initial load, giving the table a readable entrance without relying on spinners.
+- **Skeleton loaders** — course cards show shimmer skeletons during data fetch.
 - **Entrance animations** — dashboard header and content blocks animate in with staggered `translateY` reveals.
 
 ### Component Architecture
 - **`AppShell`** — persistent nav + content wrapper. Nav stays sticky on scroll.
 - **`CourseCard` / `AdminCourseCard`** — course grid cards with enrollment state, stats, and progress bars.
-- **`ProgressBar`** — reusable bar with animated fill, percentage label, zero-state handling.
+- **`ProgressBar`** — reusable bar with animated fill, percentage label, and zero-state handling.
 - **`ledger-table`** — shared table primitive with uppercase mono column headers, hover rows, and expand/collapse rows for detail views.
-- **`ledger-card`** — surface container with hairline border, consistent with the ledger metaphor.
+- **`ledger-card`** — surface container with hairline border, consistent with the ledger aesthetic.
 
 ## Screenshots
 
@@ -226,9 +235,9 @@ Services: frontend (:5173), backend (:5000), postgres (:5432).
 
 ## Demo Credentials
 
-For quick testing, register new accounts through the UI, or use:
+The app ships with no seed data. Register accounts through the UI (`/register`):
 
-- Student: any email registered with role `student`
-- Admin: any email registered with role `admin`
+- Pick **Student** for a learner account.
+- Pick **Admin** for a professor account — admins can create courses, assignments, and manage groups.
 
-No seed data is included by default; the schema is created fresh via the migration in `backend/migrations/001_init.sql` on first run.
+The schema is created fresh via the migrations in `backend/migrations/` on first run.

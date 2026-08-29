@@ -3,7 +3,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 /* ─────────────────────────────────────────────
-   Admin view — read-only oversight of all groups
+   Admin view — oversight of all groups
    ───────────────────────────────────────────── */
 function AdminGroupsView() {
   const [groups, setGroups] = useState([]);
@@ -11,25 +11,44 @@ function AdminGroupsView() {
   const [expandedGroupId, setExpandedGroupId] = useState(null);
   const [groupDetails, setGroupDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
+  const [newMemberEmail, setNewMemberEmail] = useState('');
+  const [memberError, setMemberError] = useState('');
+  const [memberSaving, setMemberSaving] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [editName, setEditName] = useState('');
 
   useEffect(() => {
-    api.get('/groups/all')
-      .then(res => setGroups(res.data.groups || []))
-      .catch(err => console.error('AdminGroupsView fetch error:', err))
-      .finally(() => setLoading(false));
+    fetchGroups();
   }, []);
+
+  const fetchGroups = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/groups/all');
+      setGroups(res.data.groups || []);
+    } catch (err) {
+      console.error('AdminGroupsView fetch error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleExpand = async (groupId) => {
     if (expandedGroupId === groupId) {
       setExpandedGroupId(null);
       setGroupDetails(null);
+      setEditingName(false);
       return;
     }
     setExpandedGroupId(groupId);
     setDetailsLoading(true);
+    setEditingName(false);
+    setMemberError('');
+    setNewMemberEmail('');
     try {
       const res = await api.get(`/groups/${groupId}`);
       setGroupDetails(res.data);
+      setEditName(res.data.group.name);
     } catch (err) {
       console.error('Error fetching group details:', err);
     } finally {
@@ -37,11 +56,73 @@ function AdminGroupsView() {
     }
   };
 
+  const handleAddMember = async (e) => {
+    e.preventDefault();
+    if (!newMemberEmail.trim()) return;
+    setMemberError('');
+    setMemberSaving(true);
+    try {
+      const res = await api.post(`/groups/${expandedGroupId}/members`, { email: newMemberEmail });
+      setGroupDetails({ ...groupDetails, members: res.data.members });
+      setNewMemberEmail('');
+      // refresh counts
+      fetchGroups();
+    } catch (err) {
+      setMemberError(err.response?.data?.message || 'Failed to add member');
+    } finally {
+      setMemberSaving(false);
+    }
+  };
+
+  const handleRemoveMember = async (memberId) => {
+    if (!confirm('Remove this member from the group?')) return;
+    try {
+      const res = await api.delete(`/groups/${expandedGroupId}/members/${memberId}`);
+      setGroupDetails({ ...groupDetails, members: res.data.members });
+      fetchGroups();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to remove member');
+    }
+  };
+
+  const handleSetLeader = async (memberId) => {
+    try {
+      const res = await api.put(`/groups/${expandedGroupId}/leader/${memberId}`);
+      setGroupDetails({ ...groupDetails, members: res.data.members });
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to set leader');
+    }
+  };
+
+  const handleSaveName = async () => {
+    if (!editName.trim()) return;
+    try {
+      const res = await api.put(`/groups/${expandedGroupId}`, { name: editName.trim() });
+      setGroupDetails({ ...groupDetails, group: res.data.group });
+      setEditingName(false);
+      fetchGroups();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to rename group');
+    }
+  };
+
+  const handleDeleteGroup = async () => {
+    if (!confirm('Delete this group permanently? This will also remove all members and submissions.')) return;
+    try {
+      await api.delete(`/groups/${expandedGroupId}`);
+      setExpandedGroupId(null);
+      setGroupDetails(null);
+      fetchGroups();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to delete group');
+    }
+  };
+
   return (
     <div className="page-container">
       <div className="page-header">
         <h1 className="page-title">All Groups</h1>
-        <p className="page-subtitle">System-wide group overview — read only.</p>
+        <p className="page-subtitle">System-wide group overview — admins can rename, delete, and manage members.</p>
       </div>
 
       <div className="ledger-card">
@@ -71,7 +152,7 @@ function AdminGroupsView() {
                         className="btn btn-ghost"
                         onClick={() => handleExpand(g.id)}
                       >
-                        {expandedGroupId === g.id ? 'Close' : 'View'}
+                        {expandedGroupId === g.id ? 'Close' : 'Manage'}
                       </button>
                     </td>
                   </tr>
@@ -83,17 +164,46 @@ function AdminGroupsView() {
                           <div className="meta">Loading members...</div>
                         ) : groupDetails ? (
                           <div>
-                            <h4 style={{ marginBottom: '12px', fontSize: '1rem' }}>
-                              Members — {groupDetails.group.name}
-                            </h4>
+                            {/* Group name editing + actions */}
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '12px' }}>
+                              {editingName ? (
+                                <div style={{ display: 'flex', gap: '8px', flex: 1 }}>
+                                  <input
+                                    className="field-input"
+                                    value={editName}
+                                    onChange={e => setEditName(e.target.value)}
+                                    style={{ flex: 1, maxWidth: '320px' }}
+                                    autoFocus
+                                  />
+                                  <button className="btn btn-primary" onClick={handleSaveName}>Save</button>
+                                  <button className="btn btn-ghost" onClick={() => { setEditingName(false); setEditName(groupDetails.group.name); }}>Cancel</button>
+                                </div>
+                              ) : (
+                                <h4 style={{ margin: 0, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                  {groupDetails.group.name}
+                                  <button className="btn-ghost" style={{ fontSize: '0.75rem', padding: '2px 8px' }} onClick={() => setEditingName(true)}>rename</button>
+                                </h4>
+                              )}
+                              <button
+                                className="btn-ghost"
+                                style={{ fontSize: '0.75rem', padding: '4px 10px', color: 'var(--accent-pending)' }}
+                                onClick={handleDeleteGroup}
+                              >
+                                Delete group
+                              </button>
+                            </div>
+
+                            {/* Members table */}
                             {groupDetails.members.length === 0 ? (
-                              <div className="meta">No members.</div>
+                              <div className="meta" style={{ marginBottom: '12px' }}>No members.</div>
                             ) : (
-                              <table className="ledger-table" style={{ backgroundColor: 'var(--surface)' }}>
+                              <table className="ledger-table" style={{ backgroundColor: 'var(--surface)', marginBottom: '16px' }}>
                                 <thead>
                                   <tr>
                                     <th>Name</th>
                                     <th>Email</th>
+                                    <th>Role</th>
+                                    <th className="col-num">Actions</th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -101,10 +211,57 @@ function AdminGroupsView() {
                                     <tr key={m.id}>
                                       <td>{m.name}</td>
                                       <td>{m.email}</td>
+                                      <td>
+                                        {m.is_leader
+                                          ? <span className="status-tag status-confirmed">[leader]</span>
+                                          : <span className="status-tag status-muted">[member]</span>}
+                                      </td>
+                                      <td className="col-num">
+                                        <div style={{ display: 'inline-flex', gap: '4px' }}>
+                                          {!m.is_leader && (
+                                            <button
+                                              className="btn-ghost"
+                                              style={{ fontSize: '0.75rem', padding: '2px 8px' }}
+                                              onClick={() => handleSetLeader(m.id)}
+                                              title="Set as leader"
+                                            >
+                                              make leader
+                                            </button>
+                                          )}
+                                          <button
+                                            className="btn-ghost"
+                                            style={{ fontSize: '0.75rem', padding: '2px 8px', color: 'var(--accent-pending)' }}
+                                            onClick={() => handleRemoveMember(m.id)}
+                                          >
+                                            remove
+                                          </button>
+                                        </div>
+                                      </td>
                                     </tr>
                                   ))}
                                 </tbody>
                               </table>
+                            )}
+
+                            {/* Add member form */}
+                            <form onSubmit={handleAddMember} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                              <div className="field" style={{ flex: 1, maxWidth: '280px' }}>
+                                <input
+                                  type="email"
+                                  className="field-input"
+                                  placeholder="Student email"
+                                  value={newMemberEmail}
+                                  onChange={e => setNewMemberEmail(e.target.value)}
+                                />
+                              </div>
+                              <button type="submit" className="btn btn-primary" disabled={memberSaving}>
+                                {memberSaving ? 'Adding…' : 'Add Member'}
+                              </button>
+                            </form>
+                            {memberError && (
+                              <div className="status-tag status-pending" style={{ marginTop: '8px', display: 'block' }}>
+                                [error: {memberError}]
+                              </div>
                             )}
                           </div>
                         ) : (

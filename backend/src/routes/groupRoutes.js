@@ -19,4 +19,16 @@ router.post('/:groupId/members', authenticateToken, requireRole('student'), grou
 // GET /api/groups/:groupId
 router.get('/:groupId', authenticateToken, groupController.getGroup);
 
+// PUT /api/groups/:groupId — admin: rename group; student: rename own group
+router.put('/:groupId', authenticateToken, groupController.updateGroup);
+
+// DELETE /api/groups/:groupId — admin: delete any group; student: delete own group
+router.delete('/:groupId', authenticateToken, groupController.deleteGroup);
+
+// DELETE /api/groups/:groupId/members/:memberId — admin or student: remove member
+router.delete('/:groupId/members/:memberId', authenticateToken, groupController.removeMember);
+
+// PUT /api/groups/:groupId/leader/:memberId — admin: set group leader
+router.put('/:groupId/leader/:memberId', authenticateToken, requireRole('admin'), groupController.setLeader);
+
 module.exports = router;

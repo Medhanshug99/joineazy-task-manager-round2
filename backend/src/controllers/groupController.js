@@ -88,10 +88,109 @@ const getMyGroups = async (req, res) => {
   }
 };
 
+const updateGroup = async (req, res) => {
+  try {
+    const { groupId } = req.params;
+    const { name } = req.body;
+
+    if (isNaN(parseInt(groupId, 10))) {
+      return res.status(400).json({ message: 'Invalid group ID format' });
+    }
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: 'Group name is required' });
+    }
+
+    const group = await groupModel.getGroupById(groupId);
+    if (!group) return res.status(404).json({ message: 'Group not found' });
+
+    const updated = await groupModel.updateGroup(groupId, name.trim());
+    res.status(200).json({ group: updated });
+  } catch (error) {
+    console.error('Error in updateGroup:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+const removeMember = async (req, res) => {
+  try {
+    const { groupId, memberId } = req.params;
+
+    if (isNaN(parseInt(groupId, 10)) || isNaN(parseInt(memberId, 10))) {
+      return res.status(400).json({ message: 'Invalid ID format' });
+    }
+
+    const group = await groupModel.getGroupById(groupId);
+    if (!group) return res.status(404).json({ message: 'Group not found' });
+
+    const removed = await groupModel.removeMemberFromGroup(groupId, parseInt(memberId));
+    if (!removed) {
+      return res.status(404).json({ message: 'Member not found in this group' });
+    }
+
+    const members = await groupModel.getGroupMembers(groupId);
+    res.status(200).json({ members });
+  } catch (error) {
+    console.error('Error in removeMember:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+const setLeader = async (req, res) => {
+  try {
+    const { groupId, memberId } = req.params;
+
+    if (isNaN(parseInt(groupId, 10)) || isNaN(parseInt(memberId, 10))) {
+      return res.status(400).json({ message: 'Invalid ID format' });
+    }
+
+    const group = await groupModel.getGroupById(groupId);
+    if (!group) return res.status(404).json({ message: 'Group not found' });
+
+    const isMember = await groupModel.isMemberOfGroup(groupId, parseInt(memberId));
+    if (!isMember) {
+      return res.status(404).json({ message: 'Student is not a member of this group' });
+    }
+
+    const ok = await groupModel.setGroupLeader(groupId, parseInt(memberId));
+    if (!ok) return res.status(500).json({ message: 'Failed to set leader' });
+
+    const members = await groupModel.getGroupMembers(groupId);
+    res.status(200).json({ members });
+  } catch (error) {
+    console.error('Error in setLeader:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+const deleteGroup = async (req, res) => {
+  try {
+    const { groupId } = req.params;
+
+    if (isNaN(parseInt(groupId, 10))) {
+      return res.status(400).json({ message: 'Invalid group ID format' });
+    }
+
+    const group = await groupModel.getGroupById(groupId);
+    if (!group) return res.status(404).json({ message: 'Group not found' });
+
+    const deleted = await groupModel.deleteGroup(groupId);
+    if (!deleted) return res.status(404).json({ message: 'Group not found' });
+
+    res.status(200).json({ message: 'Group deleted' });
+  } catch (error) {
+    console.error('Error in deleteGroup:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
 module.exports = {
   createGroup,
   addMember,
   getGroup,
   getMyGroups,
-  getAllGroups
+  getAllGroups,
+  updateGroup,
+  removeMember,
+  setLeader,
+  deleteGroup
 };

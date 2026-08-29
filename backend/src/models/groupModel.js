@@ -76,6 +76,46 @@ const getAllGroups = async () => {
   return result.rows;
 };
 
+const updateGroup = async (groupId, name) => {
+  const result = await db.query(
+    'UPDATE groups SET name = $1 WHERE id = $2 RETURNING id, name, created_by, created_at',
+    [name, groupId]
+  );
+  return result.rows[0];
+};
+
+const removeMemberFromGroup = async (groupId, studentId) => {
+  const result = await db.query(
+    'DELETE FROM group_members WHERE group_id = $1 AND student_id = $2 RETURNING id',
+    [groupId, studentId]
+  );
+  return result.rowCount > 0;
+};
+
+const setGroupLeader = async (groupId, studentId) => {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    await client.query('UPDATE group_members SET is_leader = false WHERE group_id = $1', [groupId]);
+    const result = await client.query(
+      'UPDATE group_members SET is_leader = true WHERE group_id = $1 AND student_id = $2 RETURNING id',
+      [groupId, studentId]
+    );
+    await client.query('COMMIT');
+    return result.rowCount > 0;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+const deleteGroup = async (groupId) => {
+  const result = await db.query('DELETE FROM groups WHERE id = $1 RETURNING id', [groupId]);
+  return result.rowCount > 0;
+};
+
 module.exports = {
   createGroup,
   getGroupMembers,
@@ -84,5 +124,9 @@ module.exports = {
   getGroupsByStudentId,
   isMemberOfGroup,
   isGroupLeader,
-  getAllGroups
+  getAllGroups,
+  updateGroup,
+  removeMemberFromGroup,
+  setGroupLeader,
+  deleteGroup
 };

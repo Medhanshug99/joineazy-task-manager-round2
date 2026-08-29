@@ -1,5 +1,15 @@
 const db = require('../config/db');
 
+const createCourse = async (name, description, professorId) => {
+  const query = `
+    INSERT INTO courses (name, description, professor_id)
+    VALUES ($1, $2, $3)
+    RETURNING id, name, description, professor_id, created_at
+  `;
+  const result = await db.query(query, [name, description, professorId]);
+  return result.rows[0];
+};
+
 const getMyCourses = async (userId, role) => {
   if (role === 'admin') {
     const result = await db.query('SELECT * FROM courses WHERE professor_id = $1 ORDER BY created_at DESC', [userId]);
@@ -73,4 +83,4 @@ const getAdminCoursesWithStats = async (adminId) => {
   return result.rows;
 };
 
-module.exports = { getMyCourses, enrollCourse, isEnrolled, getCourseById, getAllCoursesWithEnrollment, getAdminCoursesWithStats };
+module.exports = { getMyCourses, createCourse, enrollCourse, isEnrolled, getCourseById, getAllCoursesWithEnrollment, getAdminCoursesWithStats };

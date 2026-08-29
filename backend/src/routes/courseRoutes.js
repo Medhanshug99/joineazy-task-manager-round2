@@ -12,6 +12,9 @@ router.get('/admin', authenticateToken, requireRole('admin'), courseController.g
 // GET /api/courses/my-courses - student: enrolled courses; admin: taught courses
 router.get('/my-courses', authenticateToken, courseController.getMyCourses);
 
+// POST /api/courses - admin/professor: create new course
+router.post('/', authenticateToken, requireRole('admin'), courseController.createCourse);
+
 // POST /api/courses/:courseId/enroll - student self-enroll
 router.post('/:courseId/enroll', authenticateToken, requireRole('student'), courseController.enroll);
 

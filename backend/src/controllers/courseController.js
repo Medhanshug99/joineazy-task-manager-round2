@@ -1,5 +1,25 @@
 const courseModel = require('../models/courseModel');
 
+const createCourse = async (req, res) => {
+  try {
+    const { name, description } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: 'Course name is required' });
+    }
+
+    if (description && description.length > 500) {
+      return res.status(400).json({ message: 'Description must be 500 characters or fewer' });
+    }
+
+    const newCourse = await courseModel.createCourse(name.trim(), description || null, req.user.id);
+    res.status(201).json({ course: newCourse });
+  } catch (error) {
+    console.error('Error in createCourse:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
 const getMyCourses = async (req, res) => {
   try {
     const courses = await courseModel.getMyCourses(req.user.id, req.user.role);
@@ -75,6 +95,7 @@ const getCourse = async (req, res) => {
 };
 
 module.exports = {
+  createCourse,
   getMyCourses,
   getAllCourses,
   getAdminCourses,

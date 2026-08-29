@@ -96,10 +96,113 @@ function AdminCourseCard({ course }) {
   );
 }
 
+function CreateCourseModal({ onClose, onCreated }) {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (!name.trim()) {
+      setError('Course name is required');
+      return;
+    }
+    if (description.length > 500) {
+      setError('Description must be 500 characters or fewer');
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await api.post('/courses', {
+        name: name.trim(),
+        description: description.trim() || null,
+      });
+      onCreated(res.data.course);
+      onClose();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to create course.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed', inset: 0, zIndex: 200,
+        backgroundColor: 'rgba(0,0,0,0.35)',
+        display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
+        paddingTop: '64px',
+      }}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        className="ledger-card"
+        style={{ width: '100%', maxWidth: '560px', padding: '0', overflow: 'hidden' }}
+      >
+        <div className="section-header" style={{ padding: '16px 24px 14px' }}>
+          <h4 style={{ margin: 0 }}>New Course</h4>
+          <button className="btn-icon" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="field">
+            <label className="field-label" htmlFor="course-name">Course Name</label>
+            <input
+              id="course-name"
+              className="field-input"
+              type="text"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              autoFocus
+              placeholder="e.g. Data Structures & Algorithms"
+            />
+          </div>
+
+          <div className="field">
+            <label className="field-label" htmlFor="course-desc">Description</label>
+            <textarea
+              id="course-desc"
+              className="field-input"
+              rows={3}
+              style={{ resize: 'vertical' }}
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              placeholder="Optional. 500 characters max."
+            />
+            <span className="meta" style={{ marginTop: '2px' }}>
+              {description.length} / 500
+            </span>
+          </div>
+
+          {error && (
+            <div className="status-tag status-pending" style={{ display: 'block' }}>
+              [error: {error}]
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '10px', paddingTop: '4px' }}>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Creating...' : 'Create Course'}
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={saving}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export default function ProfessorCourseDashboard() {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const fetchCourses = useCallback(async () => {
     try {
@@ -116,6 +219,13 @@ export default function ProfessorCourseDashboard() {
 
   useEffect(() => { fetchCourses(); }, [fetchCourses]);
 
+  const handleCreated = (newCourse) => {
+    setCourses(prev => [
+      { ...newCourse, enrolled_count: 0, assignment_count: 0, confirmed_submissions: 0, total_submissions: 0 },
+      ...prev
+    ]);
+  };
+
   const totalStudents = courses.reduce((s, c) => s + (c.enrolled_count || 0), 0);
   const totalAssignments = courses.reduce((s, c) => s + (c.assignment_count || 0), 0);
   const totalConfirmed = courses.reduce((s, c) => s + (c.confirmed_submissions || 0), 0);
@@ -123,13 +233,21 @@ export default function ProfessorCourseDashboard() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
+      {modalOpen && (
+        <CreateCourseModal
+          onClose={() => setModalOpen(false)}
+          onCreated={handleCreated}
+        />
+      )}
+
+      <div className="page-header" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
         <div>
           <h1 className="page-title">My Courses</h1>
           <p className="page-subtitle">
             {loading ? 'Loading…' : courses.length + ' courses · ' + totalStudents + ' students enrolled · ' + totalAssignments + ' assignments · ' + totalConfirmed + ' of ' + totalSubmissions + ' submissions confirmed'}
           </p>
         </div>
+        <button className="btn btn-primary" onClick={() => setModalOpen(true)}>+ New Course</button>
       </div>
 
       {error && (
@@ -158,9 +276,12 @@ export default function ProfessorCourseDashboard() {
       {!loading && !error && courses.length === 0 && (
         <div className="ledger-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
           <p style={{ fontFamily: "'Source Serif 4', serif", fontSize: '1.25rem', marginBottom: '8px' }}>
-            No courses found.
+            No courses yet.
           </p>
-          <p className="meta">Contact admin to be assigned as professor for courses.</p>
+          <p className="meta" style={{ marginBottom: '16px' }}>
+            Create your first course to start adding assignments.
+          </p>
+          <button className="btn btn-primary" onClick={() => setModalOpen(true)}>+ Create Course</button>
         </div>
       )}
 

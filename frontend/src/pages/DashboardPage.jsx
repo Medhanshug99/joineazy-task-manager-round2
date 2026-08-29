@@ -4,23 +4,41 @@ import { useAuth } from '../context/AuthContext';
 import GroupProgressWidget from '../components/GroupProgressWidget';
 import AdminDashboardWidget from '../components/AdminDashboardWidget';
 
+function getGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function DashboardPage() {
   const { user, isAdmin, isStudent } = useAuth();
   const navigate = useNavigate();
 
   return (
     <div className="page-container">
-      <div className="page-header">
+      <style>{`
+        @keyframes dashboardReveal {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        .dashboard-block { animation: dashboardReveal 0.4s ease-out both; }
+        .dashboard-block:nth-child(1) { animation-delay: 0.00s; }
+        .dashboard-block:nth-child(2) { animation-delay: 0.08s; }
+        .dashboard-block:nth-child(3) { animation-delay: 0.16s; }
+      `}</style>
+
+      <div className="page-header dashboard-block">
         <div>
-          <h1 className="page-title">Dashboard</h1>
+          <h1 className="page-title">{getGreeting()}, {user?.name?.split(' ')[0] || 'there'}</h1>
           <p className="page-subtitle">
-            {isAdmin ? 'Signed in as ' + user?.name + ' · admin' : 'Welcome back, ' + user?.name}
+            {isAdmin ? 'Signed in as ' + user?.name + ' · admin' : 'Welcome back to your task ledger.'}
           </p>
         </div>
       </div>
 
       {/* Quick action cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1px', background: 'var(--border)', border: '1px solid var(--border)', marginBottom: '32px' }}>
+      <div className="dashboard-block" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1px', background: 'var(--border)', border: '1px solid var(--border)', marginBottom: '32px' }}>
         <button
           className="dashboard-quick-action"
           onClick={() => navigate('/courses')}
@@ -53,7 +71,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Role-specific main widget */}
-      <div className="ledger-card" style={{ padding: '24px' }}>
+      <div className="ledger-card dashboard-block" style={{ padding: '24px' }}>
         {isAdmin && (
           <div>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '4px' }}>
